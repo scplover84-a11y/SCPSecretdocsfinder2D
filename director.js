@@ -49,6 +49,13 @@ function spawnearEntidadAleatoria() {
   if (ene.length === 0) disponibles.push(1);
   if (acechadores.length === 0) disponibles.push(2);
   if (llorones.length === 0) disponibles.push(3);
+  if (
+    typeof entidades4 !== "undefined" &&
+    entidades4.length === 0 &&
+    (typeof cooldownEntidad4 === "undefined" || cooldownEntidad4 <= 0)
+  ) {
+    disponibles.push(4);
+  }
   if (disponibles.length === 0) return;
 
   const elegida = disponibles[Math.floor(Math.random() * disponibles.length)];
@@ -57,6 +64,7 @@ function spawnearEntidadAleatoria() {
   if (elegida === 1) iniciarPersecucionEne1(pos.x, pos.y);
   else if (elegida === 2) iniciarPersecucion(pos.x, pos.y);
   else if (elegida === 3) invocarEntidad3En(pos.x, pos.y);
+  else if (elegida === 4 && typeof invocarEntidad4En === "function") invocarEntidad4En(pos.x, pos.y);
 }
 
 function actualizarDirector(dt) {
@@ -70,7 +78,8 @@ function actualizarDirector(dt) {
     if (cooldownRanuras[i] <= 0) cooldownRanuras.splice(i, 1);
   }
 
-  const activas = ene.length + acechadores.length + llorones.length;
+  const totalE4 = typeof entidades4 !== "undefined" ? entidades4.length : 0;
+  const activas = ene.length + acechadores.length + llorones.length + totalE4;
   const cupo = obtenerCupoEntidades();
 
   while (activas + cooldownRanuras.length > cupo && cooldownRanuras.length > 0) {
