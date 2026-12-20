@@ -2,15 +2,23 @@ const STORAGE_KEY = "explorador2d_leaderboard_v1";
 const LANG_KEY = "explorador2d_lang_v1";
 const PLAYER_ID_KEY = "explorador2d_player_id_v1";
 const MIS_PUNTOS_KEY = "explorador2d_mis_puntos_v1";
+const AMB_VOL_KEY = "explorador2d_amb_vol_v1";
 const IDIOMAS = ["es", "en", "pt", "pl", "ru", "zh"];
 
-// Pega aquí la URL de tu servidor / base de datos cuando la tengas.
-// Mientras esté vacía (""), usará el almacenamiento local del navegador.
 const API_URL = "";
 
-let pausado = false, puntajeGuardado = false, origenLeaderboard = "pause";
+let pausado = false, puntajeGuardado = false, origenLeaderboard = "pause", enPartida = true;
 let idiomaActual = localStorage.getItem(LANG_KEY) || "es";
 if (!IDIOMAS.includes(idiomaActual)) idiomaActual = "es";
+
+let volumenAmbiente = 0.5;
+const volGuardadoRaw = localStorage.getItem(AMB_VOL_KEY);
+if (volGuardadoRaw !== null) {
+  const volParsed = Number(volGuardadoRaw);
+  if (Number.isFinite(volParsed) && volParsed >= 0 && volParsed <= 1) {
+    volumenAmbiente = volParsed;
+  }
+}
 
 const TEXTOS = {
   es: {
@@ -39,6 +47,8 @@ const TEXTOS = {
     volverJugar: "Volver a jugar",
     pausaTitulo: "PAUSA",
     continuar: "Continuar",
+    reiniciarPartida: "Reiniciar partida",
+    sonidoAmbiente: "Ambiente",
     leaderboard: "Leaderboard",
     salir: "Salir",
     leaderboardTitulo: "LEADERBOARD",
@@ -78,6 +88,8 @@ const TEXTOS = {
     volverJugar: "Play again",
     pausaTitulo: "PAUSED",
     continuar: "Continue",
+    reiniciarPartida: "Restart match",
+    sonidoAmbiente: "Ambience",
     leaderboard: "Leaderboard",
     salir: "Quit",
     leaderboardTitulo: "LEADERBOARD",
@@ -117,6 +129,8 @@ const TEXTOS = {
     volverJugar: "Jogar novamente",
     pausaTitulo: "PAUSA",
     continuar: "Continuar",
+    reiniciarPartida: "Reiniciar partida",
+    sonidoAmbiente: "Ambiente",
     leaderboard: "Ranking",
     salir: "Sair",
     leaderboardTitulo: "RANKING",
@@ -156,6 +170,8 @@ const TEXTOS = {
     volverJugar: "Zagraj ponownie",
     pausaTitulo: "PAUZA",
     continuar: "Kontynuuj",
+    reiniciarPartida: "Restartuj grę",
+    sonidoAmbiente: "Otoczenie",
     leaderboard: "Tabela wyników",
     salir: "Wyjdź",
     leaderboardTitulo: "TABELA WYNIKÓW",
@@ -195,6 +211,8 @@ const TEXTOS = {
     volverJugar: "Играть снова",
     pausaTitulo: "ПАУЗА",
     continuar: "Продолжить",
+    reiniciarPartida: "Перезапустить игру",
+    sonidoAmbiente: "Атмосфера",
     leaderboard: "Таблица лидеров",
     salir: "Выйти",
     leaderboardTitulo: "ТАБЛИЦА ЛИДЕРОВ",
@@ -234,6 +252,8 @@ const TEXTOS = {
     volverJugar: "再玩一次",
     pausaTitulo: "暂停",
     continuar: "继续",
+    reiniciarPartida: "重新开始",
+    sonidoAmbiente: "环境音",
     leaderboard: "排行榜",
     salir: "退出",
     leaderboardTitulo: "排行榜",
@@ -256,12 +276,89 @@ function t(clave) {
   return (TEXTOS[idiomaActual] && TEXTOS[idiomaActual][clave]) || TEXTOS.es[clave] || clave;
 }
 
+function refrescarEtiquetaVolumenAmbiente() {
+  const pct = Math.round(volumenAmbiente * 100);
+  const label = document.getElementById("amb-vol-label");
+  if (label) label.textContent = `${t("sonidoAmbiente")}: ${pct}%`;
+}
+
+function aplicarVolumenAmbiente() {
+  refrescarEtiquetaVolumenAmbiente();
+  if (typeof setVolumenAmbiente === "function") {
+    setVolumenAmbiente(volumenAmbiente);
+  } else {
+    localStorage.setItem(AMB_VOL_KEY, String(volumenAmbiente));
+  }
+}
+
+function ajustarVolumenAmbiente(delta) {
+  const siguiente = Math.min(1, Math.max(0, Number((volumenAmbiente + delta).toFixed(2))));
+  volumenAmbiente = siguiente;
+  if (typeof setVolumenAmbiente === "function") {
+    setVolumenAmbiente(siguiente);
+  } else {
+    localStorage.setItem(AMB_VOL_KEY, String(siguiente));
+  }
+  if (typeof desbloquearYArrancarAmbiente === "function") {
+    desbloquearYArrancarAmbiente();
+  }
+  refrescarEtiquetaVolumenAmbiente();
+}
+
+function montarControlesMenuExtra() {
+  const pauseEl = document.getElementById("pause-menu");
+  const panel = pauseEl ? pauseEl.querySelector(".panel") : null;
+  const btnLang = document.getElementById("btn-lang");
+  if (panel && btnLang && !document.getElementById("amb-vol-box")) {
+    const volBox = document.createElement("div");
+    volBox.id = "amb-vol-box";
+    volBox.style.cssText = "width:100%;display:flex;align-items:center;gap:8px;background:rgba(30,41,59,.75);padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.12)";
+
+    const btnMenos = document.createElement("button");
+    btnMenos.type = "button";
+    btnMenos.className = "btn sec";
+    btnMenos.style.cssText = "width:auto;padding:6px 12px";
+    btnMenos.textContent = "-";
+    btnMenos.onclick = () => ajustarVolumenAmbiente(-0.1);
+
+    const lbl = document.createElement("span");
+    lbl.id = "amb-vol-label";
+    lbl.style.cssText = "flex:1;text-align:center;font-size:14px;font-weight:bold";
+
+    const btnMas = document.createElement("button");
+    btnMas.type = "button";
+    btnMas.className = "btn sec";
+    btnMas.style.cssText = "width:auto;padding:6px 12px";
+    btnMas.textContent = "+";
+    btnMas.onclick = () => ajustarVolumenAmbiente(0.1);
+
+    volBox.appendChild(btnMenos);
+    volBox.appendChild(lbl);
+    volBox.appendChild(btnMas);
+
+    const btnReiniciar = document.createElement("button");
+    btnReiniciar.id = "btn-reiniciar-partida";
+    btnReiniciar.type = "button";
+    btnReiniciar.className = "btn sec";
+    btnReiniciar.onclick = () => reiniciarPartidaDesdeMenu();
+
+    panel.insertBefore(volBox, btnLang);
+    panel.insertBefore(btnReiniciar, btnLang);
+  }
+}
+
 function aplicarIdiomaDOM() {
+  montarControlesMenuExtra();
   document.documentElement.lang = idiomaActual;
   document.title = t("tituloPagina");
 
   const btnLang = document.getElementById("btn-lang");
   if (btnLang) btnLang.textContent = t("btnIdioma");
+
+  const btnReiniciar = document.getElementById("btn-reiniciar-partida");
+  if (btnReiniciar) btnReiniciar.textContent = t("reiniciarPartida");
+
+  refrescarEtiquetaVolumenAmbiente();
 
   document.querySelectorAll("[data-i18n]").forEach(el => {
     const clave = el.getAttribute("data-i18n");
@@ -361,8 +458,7 @@ function obtenerLeaderboard() {
   }
 }
 
-async function obtenerPuntuacionesDeOtros() {
-  const miId = obtenerPlayerId();
+async function obtenerPuntuacionesLeaderboard() {
   let lista = [];
 
   if (API_URL) {
@@ -378,7 +474,7 @@ async function obtenerPuntuacionesDeOtros() {
   }
 
   return lista
-    .filter(item => item && item.playerId !== miId)
+    .filter(item => item)
     .map(item => ({
       nombre: String(item.nombre || t("anonimo")).slice(0, 16),
       pts: Number(item.pts) || 0,
@@ -428,6 +524,7 @@ async function guardarPuntuacion() {
   if (saveBox) saveBox.style.display = "none";
   if (savedMsg) savedMsg.style.display = "block";
   await actualizarRecordHUD();
+  await abrirLeaderboard("go");
 }
 
 async function abrirLeaderboard(origen) {
@@ -444,17 +541,17 @@ async function abrirLeaderboard(origen) {
   liCargando.appendChild(spCargando);
   listEl.appendChild(liCargando);
 
-  const otros = await obtenerPuntuacionesDeOtros();
+  const puntuaciones = await obtenerPuntuacionesLeaderboard();
   listEl.innerHTML = "";
 
-  if (otros.length === 0) {
+  if (puntuaciones.length === 0) {
     const li = document.createElement("li");
     li.textContent = t("sinPuntuaciones");
     listEl.appendChild(li);
     return;
   }
 
-  otros.forEach((item, idx) => {
+  puntuaciones.forEach((item, idx) => {
     const li = document.createElement("li");
     if (idx === 0) li.classList.add("top1");
     const spanNombre = document.createElement("span");
@@ -473,6 +570,7 @@ function cerrarLeaderboard() {
 }
 
 function togglePausa(forzarEstado) {
+  if (!enPartida) return;
   if (typeof jug !== "undefined" && jug.dead) return;
   const pauseEl = document.getElementById("pause-menu");
   const lbModal = document.getElementById("lb-modal");
@@ -485,7 +583,20 @@ function togglePausa(forzarEstado) {
 
   pausado = typeof forzarEstado === "boolean" ? forzarEstado : !pausado;
   pauseEl.style.display = pausado ? "flex" : "none";
+  if (pausado) {
+    if (typeof desbloquearYArrancarAmbiente === "function") desbloquearYArrancarAmbiente();
+    aplicarVolumenAmbiente();
+  }
   if (pausado && typeof duracionOscuro !== "undefined") duracionOscuro = 0;
+}
+
+function reiniciarPartidaDesdeMenu() {
+  enPartida = true;
+  pausado = false;
+  const pauseEl = document.getElementById("pause-menu");
+  if (pauseEl) pauseEl.style.display = "none";
+  if (typeof reset === "function") reset();
+  aplicarVolumenAmbiente();
 }
 
 function mostrarMuerte() {
@@ -509,12 +620,28 @@ function mostrarMuerte() {
 }
 
 function salirPartida() {
-  togglePausa(false);
-  if (typeof reset === "function") reset();
+  pausado = false;
+  const pauseEl = document.getElementById("pause-menu");
+  const lbModal = document.getElementById("lb-modal");
+  if (pauseEl) pauseEl.style.display = "none";
+  if (lbModal) lbModal.style.display = "none";
+
+  if (typeof ambCtx !== "undefined" && ambCtx && ambCtx.state === "running") {
+    ambCtx.suspend().catch(() => {});
+  }
+  if (typeof actx !== "undefined" && actx && actx.state === "running") {
+    actx.suspend().catch(() => {});
+  }
+
+  try {
+    window.open("", "_self");
+    window.close();
+  } catch {}
 }
 
 addEventListener("keydown", e => {
   if (e.key === "Escape" && !e.repeat) {
+    if (!enPartida) return;
     if (typeof jug !== "undefined" && jug.dead) return;
     togglePausa();
   }
