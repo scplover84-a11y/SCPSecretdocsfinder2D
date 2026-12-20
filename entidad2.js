@@ -89,7 +89,7 @@ function recibirDisparoEntidad2(bx, by) {
     if (Math.hypot(bx - e.x, by - e.y) < e.r + 5) {
       e.impactos++;
       sndPiedra(Math.hypot(jug.x - e.x, jug.y - e.y), true);
-      if (e.impactos >= 10) {
+      if (e.impactos >= 30) {
         acechadores.length = 0;
         duracionOscuro = 0;
         estadoEntidad2 = "libre";
