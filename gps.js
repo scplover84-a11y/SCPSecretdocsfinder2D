@@ -1,7 +1,7 @@
 const gpsItems = [];
 let tieneGPS = false;
 let semillaGPS = Math.random() * 100000;
-let headstartGPS = 180; // 3 minutos
+let headstartGPS = 60; // 1 minuto
 let ultimoTickGPS = performance.now();
 const cacheIconosEntidad = {};
 
@@ -22,7 +22,7 @@ function resetGPS() {
   gpsItems.length = 0;
   tieneGPS = false;
   semillaGPS = Math.random() * 100000;
-  headstartGPS = 180;
+  headstartGPS = 60;
   ultimoTickGPS = performance.now();
   const hud = document.getElementById("gps-hud");
   const list = document.getElementById("gps-list");
