@@ -1,6 +1,12 @@
 const STORAGE_KEY = "explorador2d_leaderboard_v1";
 const LANG_KEY = "explorador2d_lang_v1";
+const PLAYER_ID_KEY = "explorador2d_player_id_v1";
+const MIS_PUNTOS_KEY = "explorador2d_mis_puntos_v1";
 const IDIOMAS = ["es", "en", "pt", "pl", "ru", "zh"];
+
+// Pega aquí la URL de tu servidor / base de datos cuando la tengas.
+// Mientras esté vacía (""), usará el almacenamiento local del navegador.
+const API_URL = "";
 
 let pausado = false, puntajeGuardado = false, origenLeaderboard = "pause";
 let idiomaActual = localStorage.getItem(LANG_KEY) || "es";
@@ -319,6 +325,32 @@ function cambiarIdioma() {
   }
 })();
 
+function obtenerPlayerId() {
+  let id = localStorage.getItem(PLAYER_ID_KEY);
+  if (!id) {
+    id = "p_" + Math.random().toString(36).slice(2, 10);
+    localStorage.setItem(PLAYER_ID_KEY, id);
+  }
+  return id;
+}
+
+function guardarMiRecordLocal(pts) {
+  try {
+    const actual = Number(localStorage.getItem(MIS_PUNTOS_KEY)) || 0;
+    if (pts > actual) {
+      localStorage.setItem(MIS_PUNTOS_KEY, String(pts));
+    }
+  } catch {}
+}
+
+function obtenerMiRecordLocal() {
+  try {
+    return Number(localStorage.getItem(MIS_PUNTOS_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+}
+
 function obtenerLeaderboard() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -329,59 +361,110 @@ function obtenerLeaderboard() {
   }
 }
 
-function actualizarRecordHUD() {
-  const lista = obtenerLeaderboard();
-  const max = lista.length > 0 ? lista[0].pts : 0;
+async function obtenerPuntuacionesDeOtros() {
+  const miId = obtenerPlayerId();
+  let lista = [];
+
+  if (API_URL) {
+    try {
+      const res = await fetch(API_URL);
+      if (res.ok) {
+        const datos = await res.json();
+        if (Array.isArray(datos)) lista = datos;
+      }
+    } catch {}
+  } else {
+    lista = obtenerLeaderboard();
+  }
+
+  return lista
+    .filter(item => item && item.playerId !== miId)
+    .map(item => ({
+      nombre: String(item.nombre || t("anonimo")).slice(0, 16),
+      pts: Number(item.pts) || 0,
+      fecha: Number(item.fecha) || 0
+    }))
+    .sort((a, b) => b.pts - a.pts || a.fecha - b.fecha)
+    .slice(0, 10);
+}
+
+async function actualizarRecordHUD() {
   const bestEl = document.getElementById("best");
   let ptsActuales = 0;
   try {
     if (typeof jug !== "undefined" && jug) ptsActuales = jug.pts || 0;
   } catch {}
-  if (bestEl) bestEl.textContent = Math.max(max, ptsActuales);
+  const recordLocal = obtenerMiRecordLocal();
+  if (bestEl) bestEl.textContent = Math.max(recordLocal, ptsActuales);
 }
 
-function guardarPuntuacion() {
+async function guardarPuntuacion() {
   if (puntajeGuardado) return;
   const input = document.getElementById("player-name");
   const nombre = (input && input.value.trim()) ? input.value.trim().slice(0, 16) : t("anonimo");
   const pts = (typeof jug !== "undefined" && jug) ? (jug.pts || 0) : 0;
+  const playerId = obtenerPlayerId();
 
-  const lista = obtenerLeaderboard();
-  lista.push({ nombre, pts, fecha: Date.now() });
-  lista.sort((a, b) => b.pts - a.pts || a.fecha - b.fecha);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(lista.slice(0, 20)));
+  guardarMiRecordLocal(pts);
+
+  if (API_URL) {
+    try {
+      await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ playerId, nombre, pts, fecha: Date.now() })
+      });
+    } catch {}
+  } else {
+    const lista = obtenerLeaderboard();
+    lista.push({ playerId, nombre, pts, fecha: Date.now() });
+    lista.sort((a, b) => b.pts - a.pts || a.fecha - b.fecha);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(lista.slice(0, 20)));
+  }
 
   puntajeGuardado = true;
   const saveBox = document.getElementById("save-box");
   const savedMsg = document.getElementById("saved-msg");
   if (saveBox) saveBox.style.display = "none";
   if (savedMsg) savedMsg.style.display = "block";
-  actualizarRecordHUD();
+  await actualizarRecordHUD();
 }
 
-function abrirLeaderboard(origen) {
+async function abrirLeaderboard(origen) {
   origenLeaderboard = origen || "pause";
   const lbModal = document.getElementById("lb-modal");
   const listEl = document.getElementById("lb-list");
   if (!lbModal || !listEl) return;
 
-  const lista = obtenerLeaderboard();
+  lbModal.style.display = "flex";
+  listEl.innerHTML = "";
+  const liCargando = document.createElement("li");
+  const spCargando = document.createElement("span");
+  spCargando.textContent = t("gpsBuscando");
+  liCargando.appendChild(spCargando);
+  listEl.appendChild(liCargando);
+
+  const otros = await obtenerPuntuacionesDeOtros();
   listEl.innerHTML = "";
 
-  if (lista.length === 0) {
+  if (otros.length === 0) {
     const li = document.createElement("li");
     li.textContent = t("sinPuntuaciones");
     listEl.appendChild(li);
-  } else {
-    lista.slice(0, 10).forEach((item, idx) => {
-      const li = document.createElement("li");
-      if (idx === 0) li.classList.add("top1");
-      li.innerHTML = `<span>#${idx + 1} ${item.nombre}</span><span>${item.pts}</span>`;
-      listEl.appendChild(li);
-    });
+    return;
   }
 
-  lbModal.style.display = "flex";
+  otros.forEach((item, idx) => {
+    const li = document.createElement("li");
+    if (idx === 0) li.classList.add("top1");
+    const spanNombre = document.createElement("span");
+    spanNombre.textContent = `#${idx + 1} ${item.nombre}`;
+    const spanPts = document.createElement("span");
+    spanPts.textContent = item.pts;
+    li.appendChild(spanNombre);
+    li.appendChild(spanPts);
+    listEl.appendChild(li);
+  });
 }
 
 function cerrarLeaderboard() {
