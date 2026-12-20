@@ -107,6 +107,22 @@ function avanzarPathfindingEntidad3(e, ox, oy, distAvance) {
   }
 }
 
+function avanzarDirectoSinParedes(e, tx, ty, distAvance) {
+  const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy);
+  if (d <= 0.001) return;
+  const mover = Math.min(distAvance, d);
+  e.x += (dx / d) * mover;
+  e.y += (dy / d) * mover;
+}
+
+function interpolarColorHex(c1, c2, t) {
+  const p = Math.min(1, Math.max(0, t));
+  const r1 = parseInt(c1.slice(1, 3), 16), g1 = parseInt(c1.slice(3, 5), 16), b1 = parseInt(c1.slice(5, 7), 16);
+  const r2 = parseInt(c2.slice(1, 3), 16), g2 = parseInt(c2.slice(3, 5), 16), b2 = parseInt(c2.slice(5, 7), 16);
+  const r = Math.round(r1 + (r2 - r1) * p), g = Math.round(g1 + (g2 - g1) * p), b = Math.round(b1 + (b2 - b1) * p);
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
 function impactoBalaEntidad3(bx, by) {
   for (const e of llorones) { if (Math.hypot(bx - e.x, by - e.y) < e.r + 5) { if (e.modo === "wander") activarModoAnger(e); return true; } }
   return false;
@@ -131,11 +147,12 @@ function actualizarEntidad3(dt) {
       avanzarPathfindingEntidad3(e, e.destX, e.destY, 75 * dt);
       e.sndTimer -= dt; if (e.sndTimer <= 0) { sndLloriqueoOGrito(dist, "wander", 0); e.sndTimer = 1.15; }
     } else if (e.modo === "anger") {
-      e.timerIra -= dt; const p = 1 - Math.max(0, e.timerIra) / 15;
+      e.timerIra -= dt;
+      const p = 1 - Math.max(0, e.timerIra) / 15;
       e.sndTimer -= dt; if (e.sndTimer <= 0) { sndLloriqueoOGrito(dist, "anger", p); e.sndTimer = Math.max(0.32, 0.85 - p * 0.5); }
       if (e.timerIra <= 0) { e.modo = "caza"; e.sndTimer = 0; }
     } else if (e.modo === "caza") {
-      avanzarPathfindingEntidad3(e, jug.x, jug.y, 560 * dt);
+      avanzarDirectoSinParedes(e, jug.x, jug.y, 760 * dt);
       e.sndTimer -= dt; if (e.sndTimer <= 0) { sndLloriqueoOGrito(dist, "anger", 1); e.sndTimer = 0.45; }
       if (Math.hypot(jug.x - e.x, jug.y - e.y) < jug.r + e.r) { mostrarMuerte(); break; }
     }
@@ -143,12 +160,22 @@ function actualizarEntidad3(dt) {
 }
 
 function dibujarEntidad3(camX, camY) {
+  const ahora = performance.now() * 0.001;
   for (const e of llorones) {
     ctx.save();
-    let ox = 0, oy = 0;
-    if (e.modo === "anger") { const p = 1 - Math.max(0, e.timerIra) / 15; ox = (Math.random() - 0.5) * (3 + p * 8); oy = (Math.random() - 0.5) * (3 + p * 8); }
+    let ox = 0, oy = 0, colorRelleno = "#e2e8f0";
+    if (e.modo === "anger") {
+      const p = 1 - Math.max(0, e.timerIra) / 15;
+      const frec = 10 + p * 38;
+      const amp = 1.5 + p * 8.5;
+      ox = Math.sin(ahora * frec) * amp + (Math.random() - 0.5) * (p * 3);
+      oy = Math.cos(ahora * (frec * 1.17)) * amp + (Math.random() - 0.5) * (p * 3);
+      colorRelleno = interpolarColorHex("#e2e8f0", "#f43f5e", p);
+    } else if (e.modo === "caza") {
+      colorRelleno = "#f43f5e";
+    }
     ctx.beginPath(); ctx.arc(e.x - camX + ox, e.y - camY + oy, e.r, 0, Math.PI * 2);
-    ctx.fillStyle = e.modo === "wander" ? "#e2e8f0" : "#f43f5e"; ctx.fill();
+    ctx.fillStyle = colorRelleno; ctx.fill();
     ctx.lineWidth = 3; ctx.strokeStyle = "#000000"; ctx.stroke(); ctx.restore();
   }
 }
