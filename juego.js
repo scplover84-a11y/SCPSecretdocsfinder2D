@@ -33,6 +33,7 @@ function reset() {
 
   if (typeof resetEntidad2 === "function") resetEntidad2();
   if (typeof resetEntidad3 === "function") resetEntidad3();
+  if (typeof resetEntidad4 === "function") resetEntidad4();
   if (typeof resetDirector === "function") resetDirector();
   if (typeof resetArma === "function") resetArma();
   if (typeof resetGPS === "function") resetGPS();
@@ -149,6 +150,7 @@ function loop(now) {
 
       if (typeof actualizarEntidad2 === "function") actualizarEntidad2(dt);
       if (typeof actualizarEntidad3 === "function") actualizarEntidad3(dt);
+      if (typeof actualizarEntidad4 === "function") actualizarEntidad4(dt);
       if (typeof actualizarArma === "function") actualizarArma(dt);
       if (typeof actualizarGPS === "function") actualizarGPS();
     }
@@ -210,6 +212,7 @@ function loop(now) {
 
     if (typeof dibujarEntidad2 === "function") dibujarEntidad2(camX, camY);
     if (typeof dibujarEntidad3 === "function") dibujarEntidad3(camX, camY);
+    if (typeof dibujarEntidad4 === "function") dibujarEntidad4(camX, camY);
     if (typeof dibujarArmasYBalas === "function") dibujarArmasYBalas(camX, camY);
     if (typeof dibujarGPS === "function") dibujarGPS(camX, camY);
 
