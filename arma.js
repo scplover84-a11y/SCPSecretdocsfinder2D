@@ -143,12 +143,17 @@ function actualizarArma(dt) {
       continue;
     }
 
-    if (recibirDisparoEntidad2(b.x, b.y)) {
+    if (typeof recibirDisparoEntidad2 === "function" && recibirDisparoEntidad2(b.x, b.y)) {
       balas.splice(i, 1);
       continue;
     }
 
-    if (impactoBalaEntidad3(b.x, b.y)) {
+    if (typeof impactoBalaEntidad3 === "function" && impactoBalaEntidad3(b.x, b.y)) {
+      balas.splice(i, 1);
+      continue;
+    }
+
+    if (typeof recibirDisparoEntidad4 === "function" && recibirDisparoEntidad4(b.x, b.y)) {
       balas.splice(i, 1);
       continue;
     }
@@ -193,4 +198,3 @@ function dibujarPistolaEnMano(cx, cy) {
   }
   ctx.restore();
 }
-
