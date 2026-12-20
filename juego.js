@@ -37,6 +37,7 @@ function reset() {
   if (typeof resetDirector === "function") resetDirector();
   if (typeof resetArma === "function") resetArma();
   if (typeof resetGPS === "function") resetGPS();
+  if (typeof resetAmbiente === "function") resetAmbiente();
   if (typeof actualizarRecordHUD === "function") actualizarRecordHUD();
 }
 
@@ -152,7 +153,8 @@ function loop(now) {
       if (typeof actualizarEntidad3 === "function") actualizarEntidad3(dt);
       if (typeof actualizarEntidad4 === "function") actualizarEntidad4(dt);
       if (typeof actualizarArma === "function") actualizarArma(dt);
-      if (typeof actualizarGPS === "function") actualizarGPS();
+      if (typeof actualizarGPS === "function") actualizarGPS(dt);
+      if (typeof actualizarAmbiente === "function") actualizarAmbiente(dt);
     }
 
     const cx = c.width / 2, cy = c.height / 2, camX = jug.x - cx, camY = jug.y - cy;
@@ -248,6 +250,8 @@ function loop(now) {
     }
 
     ctx.drawImage(dc, 0, 0);
+
+    if (typeof dibujarAmbiente === "function") dibujarAmbiente(camX, camY);
 
     ctx.beginPath();
     ctx.arc(cx, cy, R, 0, Math.PI * 2);
